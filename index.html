@@ -3606,12 +3606,36 @@ html,body{background:var(--museum-paper)!important;color:var(--museum-ink)!impor
       roots.sort((a, b) => rootDistance(a) - rootDistance(b)
         || (a.members[0].by || 9999) - (b.members[0].by || 9999)
         || a.members[0].id - b.members[0].id);
-      let cursor = LEFT;
-      roots.forEach((r, i) => {
-        if (i) cursor += GAP * 1.15;
-        placeRec(r, cursor);
-        cursor = r.x + r.w;
-      });
+      /* Η κύρια οικογένεια μπαίνει πρώτη. Κάθε άλλη οικογένεια (π.χ. οι γονείς και τα αδέλφια της νύφης ή του γαμπρού)
+         τοποθετείται στην πλευρά που βρίσκεται πιο κοντά στο άτομο με το οποίο συνδέεται, ώστε να μην πηγαίνουν όλες στο τέρμα δεξιά
+         και οι γραμμές να μένουν κοντές και χωρίς διασταυρώσεις. */
+      if (roots.length) {
+        const posMap = {};
+        const collect = u => { const l = u.cx - u.uw / 2; u.members.forEach((m, i) => { posMap[m.id] = l + i * (CARD_W + SP_GAP) + CARD_W / 2; }); (u.kids || []).forEach(collect); };
+        const moveBy = (u, d) => { u.x += d; u.cx += d; (u.kids || []).forEach(k => moveBy(k, d)); };
+        const anchorsOf = u => {
+          const S = new Set(rootPeople(u)), A = [];
+          P.forEach(x => {
+            if (S.has(x.id)) x.parents.forEach(pid => { if (!S.has(pid) && posMap[pid] != null) A.push(posMap[pid]); });
+            else if (posMap[x.id] != null && x.parents.some(pid => S.has(pid))) A.push(posMap[x.id]);
+          });
+          return A;
+        };
+        const GP = GAP * 1.15;
+        placeRec(roots[0], LEFT); collect(roots[0]);
+        let lo = roots[0].x, hi = roots[0].x + roots[0].w, pending = roots.slice(1);
+        for (let guard = 0; guard < 60 && pending.length; guard++) {
+          const info = pending.map(u => ({ u, A: anchorsOf(u) })).filter(o => o.A.length);
+          if (!info.length) break;
+          info.forEach(o => { o.ax = o.A.reduce((a, b) => a + b, 0) / o.A.length; });
+          const mid = (lo + hi) / 2;
+          const leftSide = info.filter(o => o.ax < mid).sort((a, b) => b.ax - a.ax), rightSide = info.filter(o => o.ax >= mid).sort((a, b) => a.ax - b.ax);
+          leftSide.forEach(o => { placeRec(o.u, 0); moveBy(o.u, (lo - GP - o.u.w) - o.u.x); lo = o.u.x; collect(o.u); });
+          rightSide.forEach(o => { placeRec(o.u, 0); moveBy(o.u, (hi + GP) - o.u.x); hi = o.u.x + o.u.w; collect(o.u); });
+          const done = new Set(info.map(o => o.u)); pending = pending.filter(u => !done.has(u));
+        }
+        pending.forEach(u => { placeRec(u, 0); moveBy(u, (hi + GP) - u.x); hi = u.x + u.w; collect(u); });
+      }
 
       const minX = roots.length ? Math.min(...roots.map(r => r.x)) : 0;
       const shiftAll = (u, dx) => { u.x -= dx; u.cx -= dx; (u.kids || []).forEach(k => shiftAll(k, dx)); };
