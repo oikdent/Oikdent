@@ -4996,54 +4996,105 @@ html,body{background:var(--museum-paper)!important;color:var(--museum-ink)!impor
       return null;
     };
     const namedayText = p => { const n = namedayOf(p); return n ? n[1] + ' ' + MONTHS[n[0] - 1] : ''; };
-    function personFields(p, compact) {
+    /* Πεδία του πιστοποιητικού οικογενειακής κατάστασης (κλειδί, ετικέτα, είδος) */
+    const CERT = [['idiotita', 'Ιδιότητα μέλους'], ['eidos', 'Είδος εγγραφής'], ['fatherFirst', 'Όνομα πατέρα'], ['fatherLast', 'Επώνυμο πατέρα'], ['motherFirst', 'Όνομα μητέρας'], ['motherLast', 'Επώνυμο μητέρας'],
+      ['oikismos', 'Οικισμός γέννησης'], ['koinotita', 'Τοπ./Δημ. Κοινότητα ή Κοινότητα γέννησης'], ['dimEnotita', 'Δημοτική Ενότητα γέννησης'], ['dimos', 'Δήμος γέννησης'], ['nomos', 'Νομός γέννησης'], ['xora', 'Χώρα γέννησης'],
+      ['ithageneia', 'Ιθαγένεια'], ['ithDate', 'Ημ/νία κτήσης ιθαγένειας', 'date'], ['dimotDate', 'Ημ/νία κτήσης δημοτικότητας', 'date'], ['eea', 'Ειδικός Εκλογικός Αριθμός'], ['amka', 'ΑΜΚΑ'], ['afm', 'ΑΦΜ'],
+      ['maMitroo', 'Μητρώο Αρρένων'], ['maNum', 'Αριθμός - Έτος Μ.Α.'], ['maEggrafi', 'Εγγραφή Μ.Α.']];
+    function certRows(row, p) { return CERT.map(c => row(c[1], c[2] === 'date' ? fmtIso(p[c[0]]) : p[c[0]])).join(''); }
+    function personFields(p) {
       p = p || {};
-      const fw = (p.full || p.name || '').trim().split(/\s+/), nw = (p.name || '').trim().split(/\s+/);
+      const fw = (p.full || p.name || '').trim().split(/\s+/);
       const last = p.last != null ? p.last : (fw.length > 1 ? fw[fw.length - 1] : '');
       const first = p.first != null ? p.first : (fw.length > 1 ? fw.slice(0, -1).join(' ') : (p.name || ''));
       const b = parseBorn(p.born), d = parseBorn(p.died);
       const bdate = p.bdate != null ? p.bdate : b.date, bplace = p.bplace != null ? p.bplace : b.place;
-      const ddate = p.ddate != null ? p.ddate : d.date, dplace = p.dplace != null ? p.dplace : d.place;
+      const ddate = p.ddate != null ? p.ddate : d.date;
       const alive = (p.dy || p.deceased || ddate || p.died) ? 'no' : 'yes';
+      const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(bdate || '');
+      const btxt = iso ? (+iso[3]) + '/' + (+iso[2]) + '/' + iso[1] : (p.by ? String(p.by) : '');
       return [
-        { type: 'heading', label: 'Βασικά στοιχεία' },
-        { name: 'first', label: 'Όνομα', required: true, value: first, placeholder: 'π.χ. Κωνσταντίνος' },
-        { name: 'last', label: 'Επώνυμο', required: true, value: last, placeholder: 'π.χ. Παπαδόπουλος', suggest: true },
-        { name: 'pat', label: 'Πατρώνυμο (γενική)', value: p.pat, placeholder: 'π.χ. Νικολάου', hint: 'Καταγράφεται ως πληροφορία. Δεν δημιουργεί ούτε συνδέει αυτόματα πατέρα· η σύνδεση γίνεται από την ενότητα Γονείς.' },
-        { name: 'paratsouk', label: 'Παρατσούκλι (της οικογένειας / δικό του)', value: p.paratsouk, list: nickList(), placeholder: 'π.χ. Μπάρμπα-Γιώργος', hint: 'Συνδέεται με την Κληρονομιά → Παρατσούκλια. Αν δεν υπάρχει εκεί, προστίθεται αυτόματα.' },
-        { name: 'sex', label: 'Φύλο', type: 'select', value: sexOf(p), options: [{ v: 'M', l: 'Άνδρας' }, { v: 'F', l: 'Γυναίκα' }, { v: '', l: 'Δεν ορίζεται' }] },
-        { type: 'heading', label: 'Γέννηση' },
-        { name: 'bdate', label: 'Ημερομηνία γέννησης', type: 'date', value: bdate },
-        { name: 'by', label: 'Ή μόνο το έτος γέννησης', type: 'number', min: 1500, max: 2100, value: p.by, hint: 'Αν δεν ξέρεις την ακριβή ημερομηνία' },
-        { name: 'bplace', label: 'Τόπος γέννησης', value: bplace, list: cityList() },
-        { type: 'heading', label: 'Κατάσταση' },
-        { name: 'alive', label: 'Είναι εν ζωή;', type: 'select', value: alive, options: [{ v: 'yes', l: 'Ναι, είναι εν ζωή' }, { v: 'no', l: 'Όχι, έχει πεθάνει' }] },
-        { name: 'ddate', label: 'Ημερομηνία θανάτου', type: 'date', value: ddate },
-        { name: 'dy', label: 'Ή μόνο το έτος θανάτου', type: 'number', min: 1500, max: 2100, value: p.dy },
-        { name: 'dplace', label: 'Τόπος θανάτου', value: dplace, list: cityList() },
-        { name: 'story', label: 'Μικρή ιστορία (θα μπει στο βιβλίο)', type: 'textarea', value: p.story, placeholder: 'Γράψε λίγες γραμμές για τον άνθρωπο αυτόν: πώς ήταν, τι θυμάσαι, μια ιστορία…' },
-        { type: 'detstart', label: compact ? '➕ Επιπλέον στοιχεία (συμπληρώνεις ό,τι ξέρεις)' : 'Επιπλέον στοιχεία', open: !compact },
-        { name: 'place', label: 'Πόλη διαμονής', value: p.place, list: cityList(), hint: 'Χρησιμοποιείται στις Τοποθεσίες' },
-        { name: 'origin', label: 'Τόπος καταγωγής (χωριό / περιοχή)', value: p.origin },
-        { name: 'job', label: 'Επάγγελμα', value: p.job },
-        { name: 'team', label: '⚽ Ομάδα που υποστηρίζει / υποστήριζε', value: p.team, list: teamList(), placeholder: 'Παναθηναϊκός (προαιρετικό)', hint: 'Εμφανίζεται στο βιβλίο και στα Στατιστικά.' },
-        { name: 'nday', label: 'Γιορτή (ΗΗ/ΜΜ)', value: p.nday, placeholder: 'π.χ. 23/4', hint: 'Προαιρετικό. Αν το αφήσεις κενό, βρίσκεται αυτόματα από το όνομα.' },
-        { name: 'maiden', label: 'Πατρικό επώνυμο', value: p.maiden, list: surnameList(), hint: 'Μόνο αν διαφέρει, π.χ. για παντρεμένες γυναίκες' },
-        { name: 'notes', label: 'Σημειώσεις', type: 'textarea', value: p.notes, placeholder: 'Ιστορίες, αναμνήσεις, ιδιαιτερότητες…' },
-        { name: 'sourceNote', label: 'Πηγές / τεκμηρίωση', type: 'textarea', value: p.sourceNote, placeholder: 'π.χ. ληξιαρχική πράξη, εκκλησιαστικό αρχείο, προφορική μαρτυρία, όνομα πληροφοριοδότη…', hint: 'Κατέγραψε από πού προέρχονται οι πληροφορίες αυτού του προσώπου.' },
-        { name: 'birthCertainty', label: 'Βεβαιότητα ημερομηνίας γέννησης', type: 'select', value: p.birthCertainty || 'unknown', options: [{v:'unknown',l:'Δεν έχει επιβεβαιωθεί'},{v:'oral',l:'Προφορική μαρτυρία'},{v:'probable',l:'Πιθανή'},{v:'documented',l:'Τεκμηριωμένη από έγγραφο'}] },
-        { name: 'deathCertainty', label: 'Βεβαιότητα ημερομηνίας θανάτου', type: 'select', value: p.deathCertainty || 'unknown', options: [{v:'unknown',l:'Δεν έχει επιβεβαιωθεί'},{v:'oral',l:'Προφορική μαρτυρία'},{v:'probable',l:'Πιθανή'},{v:'documented',l:'Τεκμηριωμένη από έγγραφο'}] },
-        { name: 'parentCertainty', label: 'Βεβαιότητα καταχωρισμένων γονέων', type: 'select', value: p.parentCertainty || 'unknown', options: [{v:'unknown',l:'Δεν έχει επιβεβαιωθεί'},{v:'oral',l:'Προφορική μαρτυρία'},{v:'probable',l:'Πιθανή'},{v:'documented',l:'Τεκμηριωμένη από έγγραφο'}] },
-        { name: 'todo', label: 'Εκκρεμείς πληροφορίες προς έρευνα', type: 'textarea', value: p.todo, placeholder: 'π.χ. Ποιος ήταν ο πατέρας του;' },
-        { name: 'unc', type: 'checkbox', label: 'Οι ημερομηνίες είναι κατά προσέγγιση / αβέβαιες', value: p.unc },
-        { name: 'fav', type: 'checkbox', label: '★ Αγαπημένο πρόσωπο', value: p.fav },
-        { type: 'detend' },
-        { type: 'detstart', label: '📱 Social media', open: !!(p.social && hasSoc(p)) }
-      ].concat([
-        { type: 'raw', html: socFormHtml(p) },
-        { type: 'detend' }
-      ]);
+        { name: 'first', label: 'Όνομα', required: true, value: first },
+        { name: 'last', label: 'Επώνυμο', required: true, value: last, suggest: true },
+        { name: 'pat', label: 'Όνομα πατρός', value: p.pat, hint: 'Γράψε το όνομα του πατέρα (π.χ. Νικόλαος). Στο νέο μέλος, αν δεν έχεις συνδέσει πατέρα, θα προστεθεί αυτόματα στο δέντρο.' },
+        { name: 'mat', label: 'Όνομα μητρός', value: p.mat, hint: 'Στο νέο μέλος, αν δεν έχεις συνδέσει μητέρα, θα προστεθεί αυτόματα στο δέντρο.' },
+        { name: 'paratsouk', label: 'Παρατσούκλι', value: p.paratsouk, list: nickList() },
+        { name: 'sex', label: 'Φύλο', type: 'select', value: sexOf(p), options: [{ v: '', l: '— Επίλεξε —' }, { v: 'M', l: 'Άντρας' }, { v: 'F', l: 'Γυναίκα' }] },
+        { name: 'btxt', label: 'Ημερομηνία γέννησης', value: btxt, placeholder: 'π.χ. 25/3/1950 ή μόνο 1950', cap: 'none' },
+        { name: 'bplace', label: 'Τόπος γέννησης', value: bplace },
+        { name: 'alive', label: 'Είναι εν ζωή;', type: 'select', value: alive, options: [{ v: 'yes', l: 'Ναι' }, { v: 'no', l: 'Όχι' }] },
+        { name: 'place', label: 'Τόπος διαμονής', value: p.place },
+        { name: 'origin', label: 'Τόπος καταγωγής', value: p.origin },
+        { name: 'team', label: 'Ομάδα που υποστηρίζει / υποστήριζε', value: p.team, list: teamList() },
+        { name: 'nday', label: 'Γιορτή', value: p.nday, placeholder: 'ΗΗ/ΜΜ, π.χ. 6/12', cap: 'none', hint: 'Μπαίνει αυτόματα από το όνομα. Γράψε ημερομηνία μόνο αν θέλεις να την αλλάξεις.' },
+        { name: 'maiden', label: 'Πατρικό επώνυμο', value: p.maiden, list: surnameList(), hint: 'Για γυναίκες που έχουν το επώνυμο του συζύγου.' },
+        { type: 'heading', label: 'Ιστορία' },
+        { name: 'story', label: 'Μικρή ιστορία (θα μπει στο βιβλίο)', type: 'textarea', value: p.story, placeholder: 'Γράψε λίγες γραμμές ή πάτα το κουμπί παρακάτω.' },
+        { type: 'raw', html: '<button type="button" onclick="genStoryBtn()" class="w-full py-2.5 rounded-xl border border-aegean/30 text-aegean text-sm font-medium">✨ Αυτόματη ιστορία από τα στοιχεία</button><p class="text-xs text-gray-400 -mt-1">Γράφεται από τα στοιχεία που συμπλήρωσες. Αν αφήσεις την ιστορία κενή, δημιουργείται μόνη της στην αποθήκευση. Μπορείς να την αλλάξεις.</p>' }
+      ];
     }
+    /* Ημερομηνία γέννησης: 25/3/1950 ή μόνο έτος */
+    function parseBirthTxt(s) {
+      s = (s || '').trim(); if (!s) return { ok: true, bdate: '', by: null };
+      let m = /^(\d{1,2})\s*[\/.\-]\s*(\d{1,2})\s*[\/.\-]\s*(\d{4})$/.exec(s);
+      if (m) {
+        const dd = +m[1], mm = +m[2], yy = +m[3], dt = new Date(yy, mm - 1, dd);
+        if (mm < 1 || mm > 12 || dd < 1 || dt.getMonth() !== mm - 1) return { ok: false };
+        return { ok: true, bdate: yy + '-' + String(mm).padStart(2, '0') + '-' + String(dd).padStart(2, '0'), by: yy };
+      }
+      m = /^(\d{4})$/.exec(s); if (m) return { ok: true, bdate: '', by: +m[1] };
+      return { ok: false };
+    }
+    function prepPersonData(d) {
+      const b = parseBirthTxt(d.btxt);
+      if (!b.ok) { showToast('Γράψε την ημερομηνία γέννησης ως 25/3/1950 ή μόνο το έτος.'); return false; }
+      d.bdate = b.bdate; d.by = b.by || '';
+      let pt = (d.pat || '').trim(); d.patNom = /ου$/i.test(pt) ? nomOf(pt) : pt; if (/^\S+$/.test(pt)) pt = genOf(pt); d.pat = pt;
+      return true;
+    }
+    /* Κοινές συνδέσεις της φόρμας: πατρικό επώνυμο μόνο για γυναίκες, αυτόματη γιορτή */
+    function bindPersonForm() {
+      const f = $('modal-form'), sx = f.elements['sex'], fn = f.elements['first'], nd = f.elements['nday'], md = f.elements['maiden'];
+      const mdL = md ? md.closest('label') : null;
+      const ndH = nd ? nd.closest('label').querySelector('span.text-xs') : null;
+      const upd = () => {
+        if (mdL) mdL.classList.toggle('hidden', !sx || sx.value !== 'F');
+        if (ndH && fn) {
+          const t = namedayText({ first: fn.value, name: fn.value });
+          ndH.textContent = t ? 'Αυτόματα: ' + t + '. Γράψε ημερομηνία (ΗΗ/ΜΜ) μόνο αν θέλεις να την αλλάξεις.' : 'Δεν βρέθηκε γιορτή για αυτό το όνομα. Γράψε ημερομηνία (ΗΗ/ΜΜ) αν τη ξέρεις.';
+        }
+      };
+      if (sx) sx.addEventListener('change', upd); if (fn) fn.addEventListener('input', upd); upd();
+    }
+    /* Αυτόματη «μικρή ιστορία» από τα στοιχεία της φόρμας */
+    function genStory(d) {
+      const t = k => (d[k] || '').toString().trim(), first = t('first'), last = t('last');
+      if (!first) return '';
+      const gone = t('alive') === 'no', full = (first + ' ' + last).trim();
+      const dt = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); return m ? { y: +m[1], m: +m[2], d: +m[3] } : null; };
+      const txt = (x, y) => x ? (x.d === 1 ? 'την 1η ' : 'στις ' + x.d + ' ') + MONTHS[x.m - 1] + ' ' + x.y : (y ? 'το ' + y : '');
+      const acc = n => n.replace(/ος$/, 'ο').replace(/ης$/, 'η').replace(/ας$/, 'α');
+      const bd = dt(t('bdate')), dd = gone ? dt(t('ddate')) : null, by = bd ? bd.y : (+t('by') || null), dy = gone ? (dd ? dd.y : (+t('dy') || null)) : null;
+      const bp = [t('koinotita') || t('oikismos'), t('nomos')].filter(Boolean).join(', ') || t('bplace'), out = [];
+      let s1 = full + ' γεννήθηκε' + (txt(bd, by) ? ' ' + txt(bd, by) : '') + (bp ? ' (τόπος γέννησης: ' + bp + ')' : '');
+      const fa = [t('fatherFirst') || nomOf(t('pat')), t('fatherLast')].filter(Boolean), mo = [t('motherFirst') || t('mat'), t('motherLast')].filter(Boolean);
+      const par = [fa.length ? 'πατέρα τον ' + fa.map(acc).join(' ') : '', mo.length ? 'μητέρα την ' + mo.join(' ') : ''].filter(Boolean);
+      if (par.length) s1 += ', με ' + par.join(' και ');
+      out.push(s1 + '.');
+      if (t('team')) out.push((gone ? 'Υποστήριζε' : 'Υποστηρίζει') + ' την ομάδα ' + t('team') + '.');
+      if (gone && (dd || dy)) {
+        let age = null; if (by && dy) { age = dy - by; if (bd && dd && (dd.m < bd.m || (dd.m === bd.m && dd.d < bd.d))) age--; }
+        out.push('Έφυγε από τη ζωή ' + txt(dd, dy) + (age != null && age >= 0 ? ', σε ηλικία ' + age + ' ετών' : '') + '.');
+      }
+      return out.join(' ');
+    }
+    window.genStoryBtn = function () {
+      const f = $('modal-form'), d = {}; new FormData(f).forEach((v, k) => { d[k] = v; });
+      { const b = parseBirthTxt(d.btxt); if (b.ok) { d.bdate = b.bdate; d.by = b.by || ''; } }
+      const ta = f.elements['story'], g = genStory(d);
+      if (!g) { showToast('Συμπλήρωσε πρώτα το όνομα.'); return; }
+      ta.value = g; showToast('Η ιστορία γράφτηκε από τα στοιχεία. Μπορείς να την αλλάξεις.');
+    };
     function bindAlive() {
       const f = $('modal-form'), s = f.elements['alive']; if (!s) return;
       const ls = ['ddate', 'dy', 'dplace'].map(n => f.elements[n]).filter(Boolean).map(el => el.closest('label')).filter(Boolean);
@@ -5084,21 +5135,26 @@ html,body{background:var(--museum-paper)!important;color:var(--museum-ink)!impor
       return out.length ? 'Προστέθηκε στην Κληρονομιά: ' + out.join(' και ') + '.' : '';
     }
     function applyPersonData(p, d) {
+      ['maiden', 'paratsouk', 'pat', 'mat', 'team', 'todo', 'place', 'origin', 'job', 'nday', 'sourceNote', 'birthCertainty', 'deathCertainty', 'parentCertainty', 'dplace', 'by', 'dy', 'bplace', 'unc', 'fav'].forEach(k => { if (d[k] === undefined && p[k] != null) d[k] = p[k]; });
+      CERT.forEach(c => { if (d[c[0]] !== undefined) p[c[0]] = String(d[c[0]]).trim(); });
+      if (d.koinotita !== undefined) d.bplace = [p.koinotita || p.oikismos, p.nomos].filter(Boolean).join(', ');
       const first = d.first.trim(), last = d.last.trim();
       p.first = first; p.last = last; delete p.nick; p.maiden = (d.maiden || '').trim(); p.paratsouk = (d.paratsouk || '').trim();
       p.name = first + ' ' + last; p.full = first + ' ' + last;
-      p.pat = (d.pat || '').trim(); p.todo = (d.todo || '').trim(); p.unc = !!d.unc; p.fav = !!d.fav;
+      p.pat = (d.pat || '').trim(); p.mat = (d.mat || '').trim(); p.todo = (d.todo || '').trim(); p.unc = !!d.unc; p.fav = !!d.fav;
       p.sex = d.sex || '';
       p.bdate = d.bdate || ''; p.bplace = (d.bplace || '').trim();
       p.by = yearOfDate(p.bdate, d.by);
       p.born = [fmtIso(p.bdate), p.bplace].filter(Boolean).join(', ');
       if (d.alive === 'no') {
-        p.ddate = d.ddate || ''; p.dplace = (d.dplace || '').trim();
-        p.dy = yearOfDate(p.ddate, d.dy);
-        p.died = [fmtIso(p.ddate), p.dplace].filter(Boolean).join(', ');
+        if (d.ddate !== undefined || d.dplace !== undefined || d.dy !== undefined) {
+          p.ddate = d.ddate || ''; p.dplace = (d.dplace || '').trim();
+          p.dy = yearOfDate(p.ddate, d.dy);
+          p.died = [fmtIso(p.ddate), p.dplace].filter(Boolean).join(', ');
+        }
         p.deceased = true;
       } else { p.ddate = ''; p.dplace = ''; p.dy = null; p.died = ''; p.deceased = false; }
-      p.place = (d.place || '').trim(); p.origin = (d.origin || '').trim(); p.job = (d.job || '').trim(); p.notes = (d.notes || '').trim(); p.story = (d.story || '').trim();
+      p.place = (d.place || '').trim(); p.origin = (d.origin || '').trim(); p.job = (d.job || '').trim(); p.notes = d.notes !== undefined ? (d.notes || '').trim() : (p.notes || ''); p.story = d.story === undefined ? (p.story || '') : (d.story || '').trim() || genStory(Object.assign({}, d, { fatherFirst: p.fatherFirst, fatherLast: p.fatherLast, motherFirst: p.motherFirst, motherLast: p.motherLast }));
       p.team = (d.team || '').trim(); p.nday = (d.nday || '').trim();
       p.sourceNote = (d.sourceNote || '').trim(); p.birthCertainty = d.birthCertainty || 'unknown'; p.deathCertainty = d.deathCertainty || 'unknown'; p.parentCertainty = d.parentCertainty || 'unknown';
       p.emoji = autoEmoji(p.sex, p.by, p.dy);
@@ -5243,88 +5299,139 @@ const REL_OPTS = [{ v: 'mother', l: 'Η μητέρα του/της' }, { v: 'fat
     /* Το πατρώνυμο είναι περιγραφικό στοιχείο και δεν αποτελεί απόδειξη συγγένειας.
        Η σύνδεση γονέα γίνεται μόνο από ρητή επιλογή του χρήστη στην ενότητα Γονείς. */
     function ensureFather(p) { return ''; }
+    const addPar = (p, id) => { if (!p.parents.includes(id) && p.parents.length < 2) p.parents.push(id); };
+    const REL_LITE = REL_OPTS.filter(o => o.v !== 'none');
+    /* Έλεγχος μιας σύνδεσης πριν δημιουργηθεί το μέλος */
+    function checkLink(other, r, by) {
+      const isParent = r === 'mother' || r === 'father';
+      if (r === 'spouse' && other.spouse) { showToast(other.name + ' έχει ήδη σύζυγο. Για δεύτερο γάμο πάτα πρώτα «Λήξη γάμου» στις Σχέσεις του/της.'); return false; }
+      if (/^halfsib_/.test(r) && !other.parents.map(byId).some(x => x && sexOf(x) === (r === 'halfsib_m' ? 'M' : 'F'))) { showToast('Πρόσθεσε πρώτα ' + (r === 'halfsib_m' ? 'τον πατέρα' : 'τη μητέρα') + ' του/της ' + other.name + ', για να είναι κοινός γονέας.'); return false; }
+      if (r === 'child' && other.by && by && by <= other.by) { showToast('Το παιδί πρέπει να έχει γεννηθεί μετά τον γονέα (' + other.name + ').'); return false; }
+      if ((isParent && other.parents.map(byId).filter(x => x && !isUnknownPh(x)).length >= 2) || (r === 'adopt_parent' && other.parents.length >= 2)) { showToast(other.name + ' έχει ήδη δύο γονείς.'); return false; }
+      if (isParent && other.by && by && by >= other.by) { showToast('Ο γονέας πρέπει να έχει γεννηθεί πριν από το παιδί (' + other.name + ').'); return false; }
+      return true;
+    }
+    /* Σύνδεση του νέου μέλους p με ένα υπάρχον μέλος (όχι «παιδί του/της»: αυτό γίνεται μαζί για τους δύο γονείς) */
+    function connectOne(p, other, r) {
+      let msg = '';
+      if (r === 'spouse') { p.spouse = other.id; other.spouse = p.id; }
+      if (r === 'sibling') {
+        if (!other.parents.length) {
+          const ph = { id: state.nextId++, spouse: null, parents: [], gen: 1 };
+          applyPersonData(ph, { first: 'Άγνωστος', last: 'γονέας', alive: 'yes', sex: '' });
+          ph.notes = 'Δημιουργήθηκε αυτόματα. Συμπλήρωσε τα στοιχεία του/της όταν τα μάθεις.';
+          state.people.push(ph); other.parents = [ph.id];
+          msg = 'Προστέθηκε και ο «Άγνωστος γονέας», ώστε να συνδεθούν τα αδέλφια.';
+        }
+        other.parents.forEach(i => addPar(p, i));
+      }
+      if (/^halfsib_/.test(r)) { const sh = other.parents.map(byId).find(x => x && sexOf(x) === (r === 'halfsib_m' ? 'M' : 'F')); addPar(p, sh.id); msg = 'Προστέθηκε ως ετεροθαλής αδελφός/ή, με κοινό γονέα τον/την «' + sh.name + '».'; }
+      if (r === 'adopt_parent') { other.parents.push(p.id); other.adoptive = (other.adoptive || []).concat(p.id); }
+      if (r === 'adopted') { addPar(p, other.id); p.adoptive = (p.adoptive || []).concat(other.id); }
+      if (r === 'ex_div' || r === 'ex_wid') { const mk2 = i => ({ id: i, type: r === 'ex_div' ? 'divorced' : 'widowed', from: null, to: null }); other.spouses = (other.spouses || []).concat(mk2(p.id)); p.spouses = [mk2(other.id)]; }
+      if (r === 'mother' || r === 'father') {
+        const ph = other.parents.map(byId).find(isUnknownPh);
+        if (ph) {
+          const hold = state.people.filter(x => x.parents.includes(ph.id)).length;
+          state.people.forEach(x => { x.parents = x.parents.map(i => i === ph.id ? p.id : i).filter((i, k, a) => a.indexOf(i) === k); });
+          state.people = state.people.filter(x => x !== ph); if (state.homeId === ph.id) state.homeId = p.id;
+          msg += ' Αντικατέστησε τον «Άγνωστο γονέα»' + (hold > 1 ? ' και συνδέθηκε με ' + hold + ' αδέλφια' : '') + '.';
+        } else other.parents.push(p.id);
+        const q = other.parents.filter(i => i !== p.id).map(byId).filter(x => x && !isUnknownPh(x))[0];
+        if (q && autoCouple(q, p)) msg += ' Οι δύο γονείς συνδέθηκαν ως σύζυγοι.';
+      }
+      return msg.trim();
+    }
+    /* Όνομα πατρός / μητρός → δημιουργούνται αυτόματα στο δέντρο, αν δεν υπάρχει ήδη γονέας αυτού του φύλου */
+    function autoParentsFromNames(p, d) {
+      const msgs = [], cur = () => p.parents.map(byId).filter(Boolean);
+      const hasSex = x => cur().some(q => sexOf(q) === x);
+      const make = (first, last, sx) => { const q = { id: state.nextId++, spouse: null, parents: [], gen: 1 }; applyPersonData(q, { first: first, last: last, alive: 'yes', sex: sx }); state.people.push(q); linkHeritage(q); addPar(p, q.id); return q; };
+      let fa = null, mo = null;
+      const patName = ((d && d.patNom) || nomOf((p.pat || '').trim())).trim(), matName = (p.mat || '').trim();
+      if (patName && !hasSex('M') && p.parents.length < 2) { fa = make(patName, sexOf(p) === 'F' ? (p.maiden || (/ου$/.test(p.last || '') ? p.last : mascLast(p.last))) : (p.last || ''), 'M'); msgs.push('πατέρας «' + fa.name + '»'); }
+      if (matName && !hasSex('F') && p.parents.length < 2) {
+        const f0 = fa || cur().find(q => sexOf(q) === 'M');
+        mo = make(matName, f0 ? (/ου$/.test(f0.last || '') ? f0.last : femLast2(f0.last)) : '', 'F'); msgs.push('μητέρα «' + mo.name + '»');
+      }
+      if (fa || mo) { const f1 = fa || cur().find(q => sexOf(q) === 'M'), m1 = mo || cur().find(q => sexOf(q) === 'F'); if (f1 && m1 && autoCouple(f1, m1)) msgs.push('συνδέθηκαν ως σύζυγοι'); }
+      return msgs.length ? 'Προστέθηκαν στο δέντρο: ' + msgs.join(', ') + '.' : '';
+    }
+    /* Φόρμα νέου μέλους: σύνδεση με έως δύο άτομα του δέντρου + τα στοιχεία που ζήτησες */
+    function bindLinks() {
+      const f = $('modal-form'); if (!f.elements['l1']) return;
+      const sx = f.elements['sex'], ln = f.elements['last'], pt = f.elements['pat'], mt = f.elements['mat'], fn = f.elements['first'], prev = $('rel-preview');
+      const setAuto = (e, v) => { if (!e) return; if (!e.value || e.value === e.dataset.auto) { e.value = v || ''; e.dataset.auto = v || ''; } };
+      const upd = () => {
+        const ls = [1, 2].map(i => ({ o: byId(+f.elements['l' + i].value), r: f.elements['r' + i].value })).filter(x => x.o);
+        let fa = null, mo = null, want = '', v = '';
+        const pick = q => { if (!q) return; const s0 = sexOf(q); if (s0 === 'M' && !fa) fa = q; else if (s0 === 'F' && !mo) mo = q; };
+        ls.forEach(x => {
+          if (x.r === 'child') pick(x.o);
+          else if (x.r === 'sibling') x.o.parents.map(byId).forEach(pick);
+          else if (x.r === 'halfsib_m') x.o.parents.map(byId).filter(q => q && sexOf(q) === 'M').forEach(pick);
+          if (!want) {
+            if (x.r === 'mother') want = 'F'; else if (x.r === 'father') want = 'M';
+            else if (x.r === 'spouse' || x.r === 'ex_div' || x.r === 'ex_wid') { const s0 = sexOf(x.o); want = s0 === 'M' ? 'F' : s0 === 'F' ? 'M' : ''; }
+          }
+        });
+        setAuto(sx, want);
+        const s = sx.value;
+        if (fa) v = s === 'F' ? femLast2(fa.last) : fa.last;
+        else if (mo) v = s === 'M' ? mascLast(mo.last) : mo.last;
+        else {
+          const m1 = ls.find(x => x.r === 'mother'), f1 = ls.find(x => x.r === 'father');
+          if (m1) { const f0 = sexOf(m1.o) === 'M' ? m1.o : m1.o.parents.map(byId).find(q => q && sexOf(q) === 'M'); v = femLast2(f0 ? f0.last : (m1.o.last || '')); }
+          else if (f1) v = sexOf(f1.o) === 'F' ? mascLast(f1.o.last) : (f1.o.last || '');
+        }
+        setAuto(ln, v);
+        setAuto(pt, fa ? genOf(fa.first) : '');
+        setAuto(mt, mo ? (mo.first || '') : '');
+        const nm = (fn.value || 'Το νέο μέλος').trim();
+        prev.textContent = ls.length ? 'Θα προστεθεί: ' + nm + ' ως ' + ls.map(x => REL_WORD[x.r] + ' του/της ' + x.o.name).join(' και ') + '.' : nm + ' θα μπει στο δέντρο χωρίς σύνδεση.';
+      };
+      ['l1', 'r1', 'l2', 'r2', 'sex'].forEach(n => f.elements[n].addEventListener('change', upd));
+      fn.addEventListener('input', upd); upd();
+    }
     function addMember(rel, relTo) {
       const has = state.people.length > 0;
+      const sorted = state.people.slice().sort((a, b) => a.name.localeCompare(b.name, 'el'));
+      const popts = [{ v: '', l: '— Κανένα —' }].concat(sorted.map(p => ({ v: p.id, l: p.name + ' (' + yearsOf(p) + ')' })));
+      const S = has ? (byId(+relTo) || byId(selectedId) || state.people[0]) : null;
+      let l1 = S ? S.id : '', l2 = '', r1 = 'child', r2 = 'child';
+      if (S && (!rel || rel === 'child' || rel === 'parent')) { const sp = byId(S.spouse); l2 = sp ? sp.id : ''; }
+      else if (S && REL_LITE.some(o => o.v === rel)) r1 = rel;
       const relFields = !has ? [] : [
         { type: 'heading', label: 'Σύνδεση με το δέντρο' },
-        { name: 'relTo', label: 'Υπάρχον μέλος', type: 'select', value: relTo || selectedId, options: state.people.slice().sort((a, b) => a.name.localeCompare(b.name, 'el')).map(p => ({ v: p.id, l: p.name + ' (' + yearsOf(p) + ')' })) },
-        { name: 'relation', label: 'Ο νέος συγγενής είναι…', type: 'select', value: rel === 'parent' ? 'mother' : (rel || 'child'), options: REL_OPTS, hint: 'Για γιαγιά ή παππού: διάλεξε πάνω τη μητέρα ή τον πατέρα σου. Για θείο ή θεία: διάλεξε πάνω τη μητέρα ή τον πατέρα σου και «αδελφός/ή».' },
+        { type: 'tip', html: 'Διάλεξε έως δύο άτομα του δέντρου και τι είναι ο νέος για καθένα. Από προεπιλογή ο νέος είναι <b>παιδί</b> των δύο (δηλαδή εκείνοι είναι ο πατέρας και η μητέρα του). Άλλαξέ τα όπως θέλεις.' },
+        { name: 'l1', label: 'Πρώτο άτομο', type: 'select', value: l1, options: popts },
+        { name: 'r1', label: 'Ο νέος είναι…', type: 'select', value: r1, options: REL_LITE },
+        { name: 'l2', label: 'Δεύτερο άτομο', type: 'select', value: l2, options: popts },
+        { name: 'r2', label: 'Ο νέος είναι…', type: 'select', value: r2, options: REL_LITE },
         { type: 'info', name: 'rel-preview', label: '' },
-        { name: 'opar', label: 'Ο άλλος γονέας του παιδιού', type: 'select', value: '', options: [{ v: '', l: '— Δεν έχει οριστεί —' }, { v: 'none', l: '— Κανένας / άγνωστος —' }].concat(state.people.slice().sort((a, b) => a.name.localeCompare(b.name, 'el')).map(p => ({ v: p.id, l: p.name }))), hint: 'Για δεύτερο γάμο: διάλεξε ποιος είναι ο άλλος γονέας του παιδιού.' },
-        { name: 'npFirst', label: 'Όνομα μητέρας', placeholder: 'π.χ. Μαρία', hint: 'Θα δημιουργηθεί ως δεύτερος γονέας και θα συνδεθεί αυτόματα ως σύζυγος, εκτός αν το σημειώσεις ως εξώγαμο.' },
-        { name: 'npLast', label: 'Επώνυμο μητέρας', placeholder: 'π.χ. Παπαδοπούλου', list: surnameList() },
-        { name: 'npBy', label: 'Έτος γέννησης μητέρας (προαιρετικό)', type: 'number', min: 1500, max: 2100 },
-        { name: 'ooc', type: 'checkbox', label: '👶 Εξώγαμο', value: false },
-        { name: 'spkids', type: 'checkbox', label: '🔗 Παιδιά', value: true },
-        { name: 'mfrom', label: 'Έτος γάμου', type: 'number', min: 1500, max: 2100 },
-        { name: 'mto', label: 'Έτος λήξης (διαζύγιο ή θάνατος)', type: 'number', min: 1500, max: 2100 }
+        { type: 'heading', label: 'Στοιχεία' }
       ];
       openModal({
         title: has ? 'Νέο μέλος' : 'Πρώτο μέλος της οικογένειας',
         submitText: 'Προσθήκη μέλους',
-        fields: [{ type: 'tip', html: '<b>Γρήγορη συμπλήρωση:</b> αρκούν ' + (has ? '1) όνομα και επώνυμο, 2) σχέση με υπάρχον μέλος, 3) έτος γέννησης, 4) έτος θανάτου αν έχει πεθάνει' : '1) όνομα και επώνυμο, 2) έτος γέννησης, 3) έτος θανάτου αν έχει πεθάνει') + '. Όλα τα υπόλοιπα μπορείς να τα συμπληρώσεις αργότερα από την Επεξεργασία.' + (has ? '<br><b>Έξυπνη σύνδεση:</b> ο άλλος γονέας, ο γάμος των γονέων, το φύλο, το επώνυμο και το πατρώνυμο προτείνονται αυτόματα. Αν κάποιος είναι εξώγαμος, τσέκαρε το κουτάκι «Εξώγαμο» και δεν θα συνδεθεί αυτόματα.' : '') }].concat(relFields, personFields(null, true)),
-        onMount: () => { bindRel(); bindAlive(); bindSuggest(); bindSocial(); },
+        fields: relFields.concat(personFields({})),
+        onMount: () => { bindPersonForm(); bindSuggest(); bindLinks(); },
         onSubmit: d => {
-          const other = has ? byId(+d.relTo) : null, r = d.relation || 'none', by = yearOfDate(d.bdate, d.by), isParent = r === 'mother' || r === 'father';
+          if (!prepPersonData(d)) return false;
           if (!checkDates(d)) return false;
-          if (other) {
-            if (r === 'spouse' && other.spouse) { showToast(other.name + ' έχει ήδη σύζυγο. Για δεύτερο γάμο πάτα πρώτα «Λήξη γάμου» στις Σχέσεις του/της.'); return false; }
-            if (/^halfsib_/.test(r) && !other.parents.map(byId).some(x => x && sexOf(x) === (r === 'halfsib_m' ? 'M' : 'F'))) { showToast('Πρόσθεσε πρώτα ' + (r === 'halfsib_m' ? 'τον πατέρα' : 'τη μητέρα') + ' του/της ' + other.name + ', για να είναι κοινός γονέας.'); return false; }
-            if (r === 'child' && other.by && by && by <= other.by) { showToast('Το παιδί πρέπει να έχει γεννηθεί μετά τον γονέα.'); return false; }
-            if ((isParent && other.parents.map(byId).filter(x => x && !isUnknownPh(x)).length >= 2) || (r === 'adopt_parent' && other.parents.length >= 2)) { showToast(other.name + ' έχει ήδη δύο γονείς.'); return false; }
-            if (isParent && other.by && by && by >= other.by) { showToast('Ο γονέας πρέπει να έχει γεννηθεί πριν από το παιδί.'); return false; }
-          }
+          const ls = has ? [1, 2].map(i => ({ o: byId(+d['l' + i]), r: d['r' + i] || 'child' })).filter(x => x.o) : [];
+          const by = yearOfDate(d.bdate, d.by);
+          if (ls.length === 2 && ls[0].o.id === ls[1].o.id) { showToast('Διάλεξε δύο διαφορετικά άτομα.'); return false; }
+          if (ls.filter(x => ['spouse', 'ex_div', 'ex_wid'].includes(x.r)).length > 1) { showToast('Ο νέος μπορεί να έχει μόνο έναν σύζυγο στη σύνδεση.'); return false; }
+          for (const x of ls) if (!checkLink(x.o, x.r, by)) return false;
           const p = { id: state.nextId++, spouse: null, parents: [], gen: 1 };
           applyPersonData(p, d);
           let msg = 'Το μέλος προστέθηκε.';
-          if (other && r === 'child') { const op = (d.opar === 'none' || d.opar === 'new' || !d.opar) ? null : +d.opar; p.parents = [other.id].concat(op && op !== other.id ? [op] : []);
-            const nf = (d.npFirst || '').trim();
-            if (d.opar === 'new' && nf) {
-              const osx = sexOf(other), mp = { id: state.nextId++, spouse: null, parents: [], gen: 1 };
-              applyPersonData(mp, { first: nf, last: (d.npLast || '').trim() || (osx === 'M' ? other.last : ''), by: d.npBy, alive: 'yes', sex: osx === 'M' ? 'F' : osx === 'F' ? 'M' : '' });
-              state.people.push(mp); p.parents.push(mp.id); linkHeritage(mp);
-              /* Δεν δημιουργείται αυτόματα συζυγική σχέση για τον δεύτερο γονέα. */
-              msg = 'Το μέλος προστέθηκε μαζί με ' + (osx === 'M' ? 'τη μητέρα «' : osx === 'F' ? 'τον πατέρα «' : 'τον γονέα «') + mp.name + '».';
-            }
-          }
-          if (other && r === 'child') {
-            p.ooc = !!d.ooc;
-            if (d.ooc) msg += ' Σημειώθηκε ως εξώγαμο.';
-            else if (p.parents.length === 2) { const q2 = byId(p.parents[1]); if (q2 && autoCouple(other, q2)) msg += ' Οι δύο γονείς συνδέθηκαν ως σύζυγοι.'; }
-          }
-          if (other && /^halfsib_/.test(r) && d.ooc) { p.ooc = true; msg += ' Σημειώθηκε ως εξώγαμο.'; }
-          if (other && r === 'spouse') { p.spouse = other.id; other.spouse = p.id; }
-          if (other && r === 'sibling') {
-            if (!other.parents.length) {
-              const ph = { id: state.nextId++, spouse: null, parents: [], gen: 1 };
-              applyPersonData(ph, { first: 'Άγνωστος', last: 'γονέας', alive: 'yes', sex: '' });
-              ph.notes = 'Δημιουργήθηκε αυτόματα. Συμπλήρωσε τα στοιχεία του/της όταν τα μάθεις.';
-              state.people.push(ph); other.parents = [ph.id];
-              msg = 'Προστέθηκε και ο «Άγνωστος γονέας», ώστε να συνδεθούν τα αδέλφια. Μπορείς να τον συμπληρώσεις αργότερα.';
-            }
-            p.parents = other.parents.slice();
-          }
-          if (other && /^halfsib_/.test(r)) { const sh = other.parents.map(byId).find(x => x && sexOf(x) === (r === 'halfsib_m' ? 'M' : 'F')); p.parents = [sh.id]; msg = 'Προστέθηκε ως ετεροθαλής αδελφός/ή, με κοινό γονέα τον/την «' + sh.name + '».'; }
-          if (other && r === 'adopt_parent') { other.parents.push(p.id); other.adoptive = (other.adoptive || []).concat(p.id); }
-          if (other && r === 'adopted') { p.parents = [other.id]; p.adoptive = [other.id]; }
-          if (other && (r === 'ex_div' || r === 'ex_wid')) { const mk2 = i => ({ id: i, type: r === 'ex_div' ? 'divorced' : 'widowed', from: d.mfrom ? +d.mfrom : null, to: d.mto ? +d.mto : null }); other.spouses = (other.spouses || []).concat(mk2(p.id)); p.spouses = [mk2(other.id)]; }
-          if (other && ['spouse', 'ex_div', 'ex_wid'].includes(r) && d.spkids) {
-            const ks = soloKids(other).filter(c => !(p.by && c.by && p.by >= c.by));
-            ks.forEach(c => c.parents.push(p.id));
-            if (ks.length) msg += ' Έγινε και γονέας: ' + ks.map(c => c.name).join(', ') + '.';
-          }
-          if (other && isParent) {
-            const ph = other.parents.map(byId).find(isUnknownPh);
-            if (ph) {
-              const hold = state.people.filter(x => x.parents.includes(ph.id)).length;
-              state.people.forEach(x => { x.parents = x.parents.map(i => i === ph.id ? p.id : i).filter((i, k, a) => a.indexOf(i) === k); });
-              state.people = state.people.filter(x => x !== ph); if (state.homeId === ph.id) state.homeId = p.id;
-              msg += ' Αντικατέστησε τον «Άγνωστο γονέα»' + (hold > 1 ? ' και συνδέθηκε με ' + hold + ' αδέλφια' : '') + '.';
-            } else other.parents.push(p.id);
-            const q = other.parents.filter(i => i !== p.id).map(byId).filter(x => x && !isUnknownPh(x))[0];
-            if (d.ooc) { other.ooc = true; msg += ' Ο/Η ' + other.name + ' σημειώθηκε ως εξώγαμος/η.'; }
-            else if (q && autoCouple(q, p)) msg += ' Οι δύο γονείς συνδέθηκαν ως σύζυγοι.';
-          }
+          const ps = ls.filter(x => x.r === 'child').map(x => x.o).sort((a, b) => (sexOf(a) === 'M' ? 0 : 1) - (sexOf(b) === 'M' ? 0 : 1));
+          ps.forEach(q => addPar(p, q.id));
+          if (ps.length === 2 && autoCouple(ps[0], ps[1])) msg += ' Οι δύο γονείς συνδέθηκαν ως σύζυγοι.';
+          ls.filter(x => x.r !== 'child').forEach(x => { const m = connectOne(p, x.o, x.r); if (m) msg += ' ' + m; });
+          { const am = autoParentsFromNames(p, d); if (am) msg += ' ' + am; }
           state.people.push(p); selectedId = p.id;
           const hl = linkHeritage(p); if (hl) msg += ' ' + hl;
           save(); refresh(); showToast(msg);
@@ -5438,7 +5545,7 @@ const REL_OPTS = [{ v: 'mother', l: 'Η μητέρα του/της' }, { v: 'fat
     }
     function applyParents(p, d) {
       if (d.mother === undefined || d.father === undefined) return '';
-      if (d.ooc) p.ooc = true; else delete p.ooc;
+      if (d.ooc !== undefined) { if (d.ooc) p.ooc = true; else delete p.ooc; }
       const by = yearOfDate(d.bdate, d.by), cur = p.parents.map(byId).filter(Boolean);
       const oldM = cur.find(x => sexOf(x) === 'F'), oldF = cur.find(x => sexOf(x) === 'M');
       let others = cur.filter(x => x !== oldM && x !== oldF);
@@ -5461,13 +5568,17 @@ const REL_OPTS = [{ v: 'mother', l: 'Η μητέρα του/της' }, { v: 'fat
       if (!p.ooc && m && fa && (m !== oldM || fa !== oldF) && autoCouple(m, fa)) msgs.push('Οι γονείς συνδέθηκαν ως σύζυγοι.');
       return msgs.join(' ');
     }
+    const parentFieldsLite = p => {
+      const all = parentFields(p), strip = f => Object.assign({}, f, { options: f.options.filter(o => o.v !== 'new') });
+      return [{ type: 'heading', label: 'Γονείς' }, strip(all.find(f => f.name === 'father')), strip(all.find(f => f.name === 'mother')), { type: 'heading', label: 'Στοιχεία' }];
+    };
     function editPerson(id) {
       const p = byId(id); if (!p) return;
       openModal({
         title: 'Επεξεργασία',
-        fields: parentFields(p).concat(personFields(p)),
-        onMount: () => { bindAlive(); bindSuggest(); bindParents(p); bindSocial(); },
-        onSubmit: d => { if (!checkDates(d)) return false; const pm = applyParents(p, d); if (pm === false) return false; applyPersonData(p, d); const hl = linkHeritage(p); save(); refresh(); showToast('Οι αλλαγές αποθηκεύτηκαν.' + (pm ? ' ' + pm : '') + (hl ? ' ' + hl : '')); },
+        fields: parentFieldsLite(p).concat(personFields(p)),
+        onMount: () => { bindPersonForm(); bindSuggest(); },
+        onSubmit: d => { if (!prepPersonData(d)) return false; if (!checkDates(d)) return false; const pm = applyParents(p, d); if (pm === false) return false; applyPersonData(p, d); const hl = linkHeritage(p); save(); refresh(); showToast('Οι αλλαγές αποθηκεύτηκαν.' + (pm ? ' ' + pm : '') + (hl ? ' ' + hl : '')); },
         danger: { label: 'Διαγραφή', run: () => { deletePerson(id); return false; } }
       });
     }
@@ -5498,7 +5609,7 @@ const REL_OPTS = [{ v: 'mother', l: 'Η μητέρα του/της' }, { v: 'fat
       if (personTab === 'info') {
         const row = (l, v) => v ? `<div class="flex justify-between gap-4 py-2 border-b border-gray-100"><span class="text-gray-500 shrink-0">${l}</span><span class="text-right">${esc(v)}</span></div>` : '';
         c.innerHTML = `<div class="space-y-1 text-sm">
-          ${row('Πλήρες όνομα', p.full)}${row('Πατρώνυμο', p.pat ? 'του ' + p.pat : '')}${row('Πατρικό επώνυμο', p.maiden)}${row('Παρατσούκλι', p.paratsouk)}${row('Γέννηση', p.born || p.by)}${row('Θάνατος', (p.dy || p.deceased) ? (p.died || p.dy || 'Έχει πεθάνει') : '')}
+          ${row('Πλήρες όνομα', p.full)}${certRows(row, p)}${row('Πατρώνυμο', p.pat ? 'του ' + p.pat : '')}${row('Όνομα μητρός', p.mat)}${row('Πατρικό επώνυμο', p.maiden)}${row('Παρατσούκλι', p.paratsouk)}${row('Γέννηση', p.born || p.by)}${row('Θάνατος', (p.dy || p.deceased) ? (p.died || p.dy || 'Έχει πεθάνει') : '')}
           ${row('Ημερομηνίες', p.unc ? 'κατά προσέγγιση / αβέβαιες' : '')}${row('Επάγγελμα', p.job)}${row('Ομάδα', p.team)}${row('Γιορτή', namedayText(p))}${row('Προς έρευνα', p.todo)}${row('Τόπος καταγωγής', p.origin)}${row('Τόπος διαμονής', p.place)}${p.story ? `<div class="py-2"><p class="text-gray-500 mb-1">Μικρή ιστορία</p><p class="whitespace-pre-line">${esc(p.story)}</p></div>` : ''}${p.notes ? `<div class="py-2"><p class="text-gray-500 mb-1">Σημειώσεις</p><p class="whitespace-pre-line">${esc(p.notes)}</p></div>` : ''}</div>
           ${socChips(p) ? `<div class="mt-4"><p class="text-sm text-gray-500 mb-2">Social media</p><div class="flex flex-wrap gap-2">${socChips(p)}</div></div>` : ''}
           <div class="mt-6 flex gap-3">
